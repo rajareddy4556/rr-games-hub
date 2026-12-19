@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#080d16">
+<title>RR Street Legends</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d16;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;touch-action:none}#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;inset:0;pointer-events:none;padding: max(12px,env(safe-area-inset-top)) 14px 14px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.panel{background:linear-gradient(135deg,#111c2be8,#08101bdc);border:1px solid #ffffff22;border-radius:14px;padding:9px 12px;backdrop-filter:blur(8px);box-shadow:0 8px 24px #0005}
+.brand{font-size:11px;letter-spacing:2px;color:#7ee7ff;font-weight:900}.speed{font-size:35px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}.unit{font-size:10px;color:#9fb2c9;letter-spacing:1px}.stat{font-size:12px;color:#dce8f7;margin-top:5px}.right{text-align:right}.right strong{color:#72e7ff}
+#message{position:fixed;top:24%;left:50%;transform:translateX(-50%);font-weight:900;letter-spacing:2px;color:#fff;text-shadow:0 3px 15px #000;font-size:clamp(18px,5vw,30px);text-align:center;pointer-events:none;opacity:0;transition:opacity .25s}
+#controls{position:fixed;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:flex-end;padding:0 14px;pointer-events:none}
+.group{display:flex;gap:9px;align-items:flex-end;pointer-events:auto}.ctrl{width:64px;height:64px;border-radius:18px;border:1px solid #ffffff45;background:linear-gradient(145deg,#26384fe8,#0d1727ed);color:white;font-size:22px;font-weight:900;box-shadow:0 6px 18px #0008;touch-action:none;user-select:none;-webkit-user-select:none;display:grid;place-items:center}
+.ctrl:active,.ctrl.on{background:linear-gradient(145deg,#00bfe8,#1264a0);transform:scale(.96)}.ctrl.small{width:56px;height:56px;font-size:15px}.ctrl.gas{height:78px;width:72px;background:linear-gradient(145deg,#18a86b,#075c49)}.ctrl.nitro{height:60px;width:60px;background:linear-gradient(145deg,#e99b26,#9b4d0c);font-size:13px}
+#hint{position:fixed;bottom:104px;left:50%;transform:translateX(-50%);font-size:10px;letter-spacing:1px;color:#d9e8f8aa;white-space:nowrap;pointer-events:none}
+#start{position:fixed;inset:0;background:linear-gradient(180deg,#06101b99,#050912eF);display:flex;align-items:center;justify-content:center;padding:22px;z-index:5}
+.card{width:min(440px,100%);background:#0b1422ed;border:1px solid #7ee7ff55;border-radius:22px;padding:24px;box-shadow:0 20px 70px #000b;text-align:center}
+.card h1{margin:0;font-size:29px;letter-spacing:1px}.card h1 span{color:#66e2ff}.card p{color:#b9c9dc;font-size:13px;line-height:1.6}.play{border:0;border-radius:14px;padding:15px 28px;background:linear-gradient(90deg,#00bce5,#1676d0);color:white;font-size:15px;font-weight:900;letter-spacing:1px;width:100%;margin-top:10px}
+.note{font-size:10px!important;color:#8297af!important}
+@media(min-width:800px){.ctrl{width:74px;height:74px}.ctrl.gas{height:88px;width:84px}#controls{padding:0 30px 20px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+ <div class="top">
+  <div class="panel"><div class="brand">RR STREET LEGENDS</div><div><span class="speed" id="speed">000</span> <span class="unit">KM/H</span></div><div class="stat">DISTANCE <strong id="distance">0.00</strong> KM</div></div>
+  <div class="panel right"><div class="brand">FREE ROAM</div><div class="stat">NITRO <strong id="nitroText">100%</strong></div><div class="stat">ROAD <strong id="roadText">CITY LOOP</strong></div></div>
+ </div>
+</div>
+<div id="message">NITRO BOOST</div>
+<div id="hint">HOLD ▲ ACCELERATE · ◀ ▶ STEER · NITRO BOOST</div>
+<div id="controls">
+ <div class="group">
+  <button class="ctrl" data-key="left">◀</button><button class="ctrl" data-key="right">▶</button>
+ </div>
+ <div class="group">
+  <button class="ctrl small" data-key="brake">▼</button><button class="ctrl nitro" data-key="nitro">N₂O</button><button class="ctrl gas" data-key="gas">▲</button>
+ </div>
+</div>
+<div id="start"><div class="card"><div class="brand">MOBILE 3D STREET RACING</div><h1>RR <span>STREET</span><br>LEGENDS</h1><p>Explore a neon-lit city, weave through traffic, build speed and hit the nitro. Made as a lightweight browser game for Android phones.</p><p><b>Touch controls:</b> left / right to steer · hold ▲ to accelerate · N₂O for boost</p><button class="play" id="play">START ENGINE</button><p class="note">Landscape mode recommended · Internet connection required to load the 3D engine</p></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const mount=document.getElementById('game');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x080f1d); scene.fog=new THREE.Fog(0x080f1d,75,260);
+const camera=new THREE.PerspectiveCamera(66,innerWidth/innerHeight,.1,500);
+camera.position.set(0,6,13);
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); renderer.setSize(innerWidth,innerHeight); renderer.shadowMap.enabled=false;
+renderer.outputColorSpace=THREE.SRGBColorSpace; mount.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0x9dcfff,0x263044,2.0));
+const sun=new THREE.DirectionalLight(0xffe2bd,2.0); sun.position.set(-30,60,25); scene.add(sun);
+
+const mat=(c,rough=.8,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:rough,metalness:metal});
+const roadMat=mat(0x242a35),sideMat=mat(0x515866),lineMat=mat(0xf2f1db),grassMat=mat(0x152d2b),glassMat=new THREE.MeshStandardMaterial({color:0x152e46,metalness:.35,roughness:.2});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),grassMat);ground.rotation.x=-Math.PI/2;ground.position.y=-.12;scene.add(ground);
+
+// Repeating city blocks: roads form a large, seamless grid around the player.
+const roads=[];
+function road(x,z,w,d){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.08,d),roadMat);m.position.set(x,0,z);scene.add(m);roads.push(m);}
+road(0,0,18,1000);road(0,0,1000,18);
+for(let i=-5;i<=5;i++){if(i!==0){road(i*100,0,18,1000);road(0,i*100,1000,18)}}
+const dashGeo=new THREE.BoxGeometry(.22,.035,5);
+for(let z=-490;z<500;z+=12){let a=new THREE.Mesh(dashGeo,lineMat);a.position.set(0,.07,z);a.userData.dash=true;scene.add(a);let b=new THREE.Mesh(dashGeo,lineMat);b.position.set(0,.07,z);b.rotation.y=Math.PI/2;b.userData.dash=true;scene.add(b)}
+// Buildings placed in city blocks, with varied silhouettes and glowing windows.
+const buildings=[];
+for(let x=-5;x<=5;x++)for(let z=-5;z<=5;z++){
+ if(x===0||z===0)continue;
+ for(let k=0;k<3;k++){
+  const bx=x*100+(Math.random()-.5)*58,bz=z*100+(Math.random()-.5)*58;
+  const h=12+Math.random()*48,w=10+Math.random()*17,d=10+Math.random()*17;
+  const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat([0x26364c,0x303b50,0x202e40,0x3b4050][Math.floor(Math.random()*4)]));
+  b.position.set(bx,h/2,bz);scene.add(b);buildings.push({mesh:b,x:bx,z:bz,h,w,d});
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(w*.7,.5,d*.7),mat(0x56677d));roof.position.set(bx,h+.25,bz);scene.add(roof);
+ }
+}
+function makeCar(color=0x12bde8){
+ const g=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(2.15,.62,4.2),mat(color,.28,.55));body.position.y=.75;g.add(body);
+ const hood=new THREE.Mesh(new THREE.BoxGeometry(2.05,.22,1.2),mat(color,.25,.45));hood.position.set(0,1.02,-1.25);g.add(hood);
+ const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.55,.72,1.9),glassMat);cabin.position.set(0,1.32,.25);g.add(cabin);
+ const roof=new THREE.Mesh(new THREE.BoxGeometry(1.48,.12,1.45),mat(0x111b2b,.25,.4));roof.position.set(0,1.72,.3);g.add(roof);
+ const wheelMat=mat(0x090b10,.95),rimMat=mat(0x9ba9b8,.35,.8);
+ for(const x of [-1.08,1.08])for(const z of [-1.35,1.35]){
+  const wh=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.28,12),wheelMat);wh.rotation.z=Math.PI/2;wh.position.set(x,.48,z);g.add(wh);
+  const rim=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.3,10),rimMat);rim.rotation.z=Math.PI/2;rim.position.set(x,.48,z);g.add(rim);
+ }
+ const lampMat=new THREE.MeshBasicMaterial({color:0xd8f5ff});
+ for(const x of [-.72,.72]){let l=new THREE.Mesh(new THREE.BoxGeometry(.42,.15,.06),lampMat);l.position.set(x,.82,-2.12);g.add(l)}
+ return g;
+}
+const player=makeCar();player.position.set(0,0,0);scene.add(player);
+const traffic=[];
+for(let i=0;i<13;i++){const c=makeCar([0xff563d,0xf5c542,0x9c72ff,0xe8edf5,0x38c77a][i%5]);c.scale.setScalar(.83);const lane=[-5.5,5.5][i%2];c.position.set(lane,0,-35-i*24);scene.add(c);traffic.push({mesh:c,lane,speed:12+Math.random()*18,phase:Math.random()*100})}
+
+const state={speed:0,dist:0,nitro:100,x:0,steer:0,started:false};
+const keys={left:false,right:false,gas:false,brake:false,nitro:false};
+document.querySelectorAll('[data-key]').forEach(btn=>{
+ const k=btn.dataset.key;
+ const on=e=>{e.preventDefault();keys[k]=true;btn.classList.add('on');};
+ const off=e=>{e.preventDefault();keys[k]=false;btn.classList.remove('on');};
+ btn.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(ev=>btn.addEventListener(ev,off));
+});
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.left=true;if(e.key==='ArrowRight'||e.key==='d')keys.right=true;if(e.key==='ArrowUp'||e.key==='w')keys.gas=true;if(e.key==='ArrowDown'||e.key==='s')keys.brake=true;if(e.key==='Shift')keys.nitro=true});
+addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.left=false;if(e.key==='ArrowRight'||e.key==='d')keys.right=false;if(e.key==='ArrowUp'||e.key==='w')keys.gas=false;if(e.key==='ArrowDown'||e.key==='s')keys.brake=false;if(e.key==='Shift')keys.nitro=false});
+document.getElementById('play').onclick=()=>{state.started=true;document.getElementById('start').style.display='none';};
+const speedEl=document.getElementById('speed'),distEl=document.getElementById('distance'),nitroEl=document.getElementById('nitroText'),msg=document.getElementById('message');
+let msgTimer=0,last=performance.now();
+function showMsg(t){msg.textContent=t;msg.style.opacity=1;msgTimer=1.2}
+function update(dt){
+ if(!state.started)return;
+ const accelerating=keys.gas?1:0;
+ const boosting=keys.nitro&&state.nitro>0&&state.speed>15;
+ const max=boosting?62:43;
+ state.speed+=accelerating*(boosting?38:24)*dt;
+ state.speed-=(!accelerating?8:0)*dt;
+ if(keys.brake)state.speed-=38*dt;
+ state.speed=Math.max(0,Math.min(max,state.speed));
+ if(boosting){state.nitro=Math.max(0,state.nitro-32*dt);if(msgTimer<=0)showMsg('NITRO BOOST')}
+ else state.nitro=Math.min(100,state.nitro+7*dt);
+ const steer=(keys.right?1:0)-(keys.left?1:0);
+ state.x+=steer*(4.5+state.speed*.075)*dt;
+ state.x=Math.max(-7.1,Math.min(7.1,state.x));
+ player.position.x=THREE.MathUtils.damp(player.position.x,state.x,.18,dt);
+ player.rotation.z=THREE.MathUtils.damp(player.rotation.z,-steer*.13,.2,dt);
+ player.rotation.y=THREE.MathUtils.damp(player.rotation.y,-steer*.08,.2,dt);
+ const move=state.speed*dt;
+ state.dist+=move/1000;
+ // Keep road markings moving to create continuous forward travel.
+ scene.traverse(o=>{if(o.userData.dash){o.position.z+=move;if(o.position.z>15)o.position.z-=1000}});
+ traffic.forEach((t,i)=>{
+  t.mesh.position.z+= (state.speed-t.speed)*dt;
+  t.mesh.position.x=t.lane+Math.sin(performance.now()*.0005+t.phase)*.55;
+  if(t.mesh.position.z>22){t.mesh.position.z=-250-Math.random()*100;t.speed=12+Math.random()*18}
+  if(Math.abs(t.mesh.position.z)<3.4&&Math.abs(t.mesh.position.x-player.position.x)<2.0&&state.speed>8){state.speed*=.72;showMsg('TRAFFIC!')}
+ });
+ // Camera follows smoothly with a slight look-ahead.
+ camera.position.x=THREE.MathUtils.damp(camera.position.x,player.position.x*.48,.8,dt);
+ camera.position.y=THREE.MathUtils.damp(camera.position.y,6.2+state.speed*.012,.7,dt);
+ camera.position.z=THREE.MathUtils.damp(camera.position.z,12.5,.7,dt);
+ camera.lookAt(player.position.x*.35,1.0,-10);
+ speedEl.textContent=String(Math.round(state.speed*3.6)).padStart(3,'0');
+ distEl.textContent=state.dist.toFixed(2);nitroEl.textContent=Math.round(state.nitro)+'%';
+ if(msgTimer>0){msgTimer-=dt;if(msgTimer<=0)msg.style.opacity=0}
+}
+function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;update(dt);renderer.render(scene,camera)}
+requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))});
+</script>
+</body>
+</html>
